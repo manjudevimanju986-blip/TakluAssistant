@@ -303,7 +303,7 @@ object SmartActionHelper {
         if (list.isEmpty()) return "" to false
         for (s in list) {
             if (s.contains("बैटरी") || s.contains("battery") || s.contains("चार्ज")) {
-                val bi = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                
                          val bi = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                 val pct = bi?.let { it.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / it.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1) } ?: 0
                 val st = bi?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
