@@ -1,0 +1,200 @@
+name: Build Aura AI Full APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: |
+          set -e
+          if [ ! -f MainActivity.kt ]; then
+            echo "ERROR: MainActivity.kt root folder me nahi mili!"
+            exit 1
+          fi
+          mkdir -p app/src/main/java/com/example/takluassistant
+          cp MainActivity.kt app/src/main/java/com/example/takluassistant/MainActivity.kt
+          IMG=$(find . -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | head -n 1 || true)
+          if [ -n "$IMG" ]; then
+            MIME=$(file -b --mime-type "$IMG" 2>/dev/null || echo "")
+            case "$MIME" in
+              image/jpeg) EXT="jpg" ;;
+              image/png) EXT="png" ;;
+              image/webp) EXT="webp" ;;
+              *) EXT="" ;;
+            esac
+            if [ -n "$EXT" ]; then
+              mkdir -p app/src/main/res/drawable-nodpi
+              cp "$IMG" "app/src/main/res/drawable-nodpi/app_logo.$EXT"
+              echo "Uploaded logo added: $IMG -> app_logo.$EXT"
+            fi
+          fi
+          if [ ! -d app/src/main/res/drawable-nodpi ]; then
+            mkdir -p app/src/main/res/drawable
+            printf '%s\n' \
+              '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">' \
+              '  <path android:pathData="M0,0h108v108h-108z" android:fillColor="#06061A"/>' \
+              '  <path android:pathData="M54,12 A42,42 0 1,0 54,96 A42,42 0 1,0 54,12 Z" android:strokeWidth="6">' \
+              '    <aapt:attr name="android:fillColor">' \
+              '      <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="42">' \
+              '        <item android:offset="0" android:color="#2E1065"/>' \
+              '        <item android:offset="1" android:color="#06061A"/>' \
+              '      </gradient>' \
+              '    </aapt:attr>' \
+              '    <aapt:attr name="android:strokeColor">' \
+              '      <gradient android:type="linear" android:startX="12" android:startY="54" android:endX="96" android:endY="54">' \
+              '        <item android:offset="0" android:color="#FF2EA6"/>' \
+              '        <item android:offset="0.5" android:color="#A855F7"/>' \
+              '        <item android:offset="1" android:color="#00E5FF"/>' \
+              '      </gradient>' \
+              '    </aapt:attr>' \
+              '  </path>' \
+              '  <path android:pathData="M29,51v6M36,46v16M43,39v30M50,32v44M57,37v34M64,43v22M71,47v14M78,51v6" android:strokeWidth="4" android:strokeLineCap="round">' \
+              '    <aapt:attr name="android:strokeColor">' \
+              '      <gradient android:type="linear" android:startX="28" android:startY="54" android:endX="80" android:endY="54">' \
+              '        <item android:offset="0" android:color="#FF2EA6"/>' \
+              '        <item android:offset="0.5" android:color="#C026D3"/>' \
+              '        <item android:offset="1" android:color="#00E5FF"/>' \
+              '      </gradient>' \
+              '    </aapt:attr>' \
+              '  </path>' \
+              '</vector>' > app/src/main/res/drawable/app_logo.xml
+            echo "Auto-generated Aura AI glowing orb logo"
+          fi
+          if [ -n "$ANDROID_HOME" ]; then echo "sdk.dir=$ANDROID_HOME" > local.properties; fi
+          printf '%s\n' \
+            'pluginManagement {' \
+            '  repositories {' \
+            '    google()' \
+            '    mavenCentral()' \
+            '    gradlePluginPortal()' \
+            '  }' \
+            '}' \
+            'dependencyResolutionManagement {' \
+            '  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)' \
+            '  repositories {' \
+            '    google()' \
+            '    mavenCentral()' \
+            '  }' \
+            '}' \
+            'rootProject.name = "TakluAssistant"' \
+            'include ":app"' > settings.gradle
+          printf '%s\n' \
+            'plugins {' \
+            '  id "com.android.application" version "8.5.2" apply false' \
+            '  id "org.jetbrains.kotlin.android" version "1.9.24" apply false' \
+            '}' > build.gradle
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' \
+            'android.useAndroidX=true' \
+            'kotlin.code.style=official' > gradle.properties
+          printf '%s\n' \
+            'plugins {' \
+            '  id "com.android.application"' \
+            '  id "org.jetbrains.kotlin.android"' \
+            '}' \
+            'android {' \
+            '  namespace "com.example.takluassistant"' \
+            '  compileSdk 34' \
+            '  defaultConfig {' \
+            '    applicationId "com.example.takluassistant"' \
+            '    minSdk 26' \
+            '    targetSdk 34' \
+            '    versionCode 2' \
+            '    versionName "2.0"' \
+            '  }' \
+            '  compileOptions {' \
+            '    sourceCompatibility JavaVersion.VERSION_17' \
+            '    targetCompatibility JavaVersion.VERSION_17' \
+            '  }' \
+            '  kotlinOptions {' \
+            '    jvmTarget = "17"' \
+            '  }' \
+            '}' \
+            'dependencies {' \
+            '  implementation "androidx.core:core-ktx:1.13.1"' \
+            '  implementation "androidx.appcompat:appcompat:1.7.0"' \
+            '}' > app/build.gradle
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="utf-8"?>' \
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">' \
+            '  <uses-feature android:name="android.hardware.telephony" android:required="false"/>' \
+            '  <uses-feature android:name="android.hardware.camera" android:required="false"/>' \
+            '  <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>' \
+            '  <uses-permission android:name="android.permission.INTERNET"/>' \
+            '  <uses-permission android:name="android.permission.RECORD_AUDIO"/>' \
+            '  <uses-permission android:name="android.permission.READ_CONTACTS"/>' \
+            '  <uses-permission android:name="android.permission.CALL_PHONE"/>' \
+            '  <uses-permission android:name="android.permission.SEND_SMS"/>' \
+            '  <uses-permission android:name="android.permission.CAMERA"/>' \
+            '  <uses-permission android:name="android.permission.FLASHLIGHT"/>' \
+            '  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>' \
+            '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>' \
+            '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>' \
+            '  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' \
+            '  <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>' \
+            '  <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>' \
+            '  <queries>' \
+            '    <package android:name="com.google.android.youtube"/>' \
+            '    <package android:name="com.whatsapp"/>' \
+            '    <package android:name="com.whatsapp.w4b"/>' \
+            '    <package android:name="com.instagram.android"/>' \
+            '    <package android:name="com.facebook.katana"/>' \
+            '    <package android:name="com.android.chrome"/>' \
+            '    <package android:name="com.google.android.apps.maps"/>' \
+            '    <package android:name="com.spotify.music"/>' \
+            '    <package android:name="com.jio.media.jiobeats"/>' \
+            '    <package android:name="org.telegram.messenger"/>' \
+            '    <package android:name="net.one97.paytm"/>' \
+            '    <package android:name="com.phonepe.app"/>' \
+            '    <package android:name="com.google.android.apps.nbu.paisa.user"/>' \
+            '    <package android:name="com.android.vending"/>' \
+            '    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>' \
+            '    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="vnd.youtube"/></intent>' \
+            '    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="google.navigation"/></intent>' \
+            '    <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="smsto"/></intent>' \
+            '    <intent><action android:name="android.intent.action.CALL"/><data android:scheme="tel"/></intent>' \
+            '    <intent><action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH"/></intent>' \
+            '    <intent><action android:name="android.intent.action.SET_ALARM"/></intent>' \
+            '    <intent><action android:name="android.intent.action.SET_TIMER"/></intent>' \
+            '  </queries>' \
+            '  <application android:allowBackup="true" android:label="Aura AI" android:icon="@drawable/app_logo" android:roundIcon="@drawable/app_logo" android:supportsRtl="true" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">' \
+            '    <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">' \
+            '      <intent-filter>' \
+            '        <action android:name="android.intent.action.MAIN"/>' \
+            '        <category android:name="android.intent.category.LAUNCHER"/>' \
+            '      </intent-filter>' \
+            '    </activity>' \
+            '    <service android:name=".TakluVoiceService" android:enabled="true" android:exported="false" android:foregroundServiceType="microphone"/>' \
+            '  </application>' \
+            '</manifest>' > app/src/main/AndroidManifest.xml
+          gradle assembleDebug --no-daemon --stacktrace
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraAI-Full-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
