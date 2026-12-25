@@ -1,0 +1,121 @@
+name: Build Taklu APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: |
+          set -e
+          if [ ! -f MainActivity.kt ]; then
+            echo "ERROR: MainActivity.kt root folder me nahi mili!"
+            exit 1
+          fi
+          mkdir -p app/src/main/java/com/example/takluassistant
+          cp MainActivity.kt app/src/main/java/com/example/takluassistant/MainActivity.kt
+          if [ -n "$ANDROID_HOME" ]; then echo "sdk.dir=$ANDROID_HOME" > local.properties; fi
+          printf '%s\n' \
+            'pluginManagement {' \
+            '  repositories {' \
+            '    google()' \
+            '    mavenCentral()' \
+            '    gradlePluginPortal()' \
+            '  }' \
+            '}' \
+            'dependencyResolutionManagement {' \
+            '  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)' \
+            '  repositories {' \
+            '    google()' \
+            '    mavenCentral()' \
+            '  }' \
+            '}' \
+            'rootProject.name = "TakluAssistant"' \
+            'include ":app"' > settings.gradle
+          printf '%s\n' \
+            'plugins {' \
+            '  id "com.android.application" version "8.5.2" apply false' \
+            '  id "org.jetbrains.kotlin.android" version "1.9.24" apply false' \
+            '}' > build.gradle
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' \
+            'android.useAndroidX=true' \
+            'kotlin.code.style=official' > gradle.properties
+          printf '%s\n' \
+            'plugins {' \
+            '  id "com.android.application"' \
+            '  id "org.jetbrains.kotlin.android"' \
+            '}' \
+            'android {' \
+            '  namespace "com.example.takluassistant"' \
+            '  compileSdk 34' \
+            '  defaultConfig {' \
+            '    applicationId "com.example.takluassistant"' \
+            '    minSdk 26' \
+            '    targetSdk 34' \
+            '    versionCode 1' \
+            '    versionName "1.0"' \
+            '  }' \
+            '  compileOptions {' \
+            '    sourceCompatibility JavaVersion.VERSION_17' \
+            '    targetCompatibility JavaVersion.VERSION_17' \
+            '  }' \
+            '  kotlinOptions {' \
+            '    jvmTarget = "17"' \
+            '  }' \
+            '}' \
+            'dependencies {' \
+            '  implementation "androidx.core:core-ktx:1.13.1"' \
+            '  implementation "androidx.appcompat:appcompat:1.7.0"' \
+            '}' > app/build.gradle
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="utf-8"?>' \
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">' \
+            '  <uses-permission android:name="android.permission.INTERNET"/>' \
+            '  <uses-permission android:name="android.permission.RECORD_AUDIO"/>' \
+            '  <uses-permission android:name="android.permission.READ_CONTACTS"/>' \
+            '  <uses-permission android:name="android.permission.CALL_PHONE"/>' \
+            '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>' \
+            '  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>' \
+            '  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' \
+            '  <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>' \
+            '  <application android:allowBackup="true" android:label="Ji Suniye Assistant" android:supportsRtl="true" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">' \
+            '    <activity android:name=".MainActivity" android:exported="true">' \
+            '      <intent-filter>' \
+            '        <action android:name="android.intent.action.MAIN"/>' \
+            '        <category android:name="android.intent.category.LAUNCHER"/>' \
+            '      </intent-filter>' \
+            '    </activity>' \
+            '    <service android:name=".TakluVoiceService" android:enabled="true" android:exported="false" android:foregroundServiceType="microphone"/>' \
+            '  </application>' \
+            '</manifest>' > app/src/main/AndroidManifest.xml
+          gradle assembleDebug --no-daemon --stacktrace
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TakluAssistant-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
